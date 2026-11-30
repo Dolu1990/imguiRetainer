@@ -1199,6 +1199,16 @@ int main() {
     }
     editor_tree.setRoot(std::make_shared<rgui::Separator>());
     editor_frame();
+    {
+        auto progress = std::make_shared<rgui::ProgressBar>(0.5F, "half");
+        expect(progress->fraction() == 0.5F && progress->overlay() == "half");
+        progress->setFraction(std::numeric_limits<float>::quiet_NaN());
+        expect(progress->fraction() == 0.0F);
+        progress->setFraction(3.0F);
+        expect(progress->fraction() == 1.0F);
+        editor_tree.setRoot(progress);
+        editor_frame();
+    }
 
     ImGui::DestroyContext();
     return failures == 0 ? 0 : 1;

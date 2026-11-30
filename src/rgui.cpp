@@ -802,6 +802,16 @@ void ComboBox::draw() {
 Size Separator::measure() const { return {0.0F, 1.0F}; }
 void Separator::draw() { ImGui::Separator(); }
 
+ProgressBar::ProgressBar(float fraction, std::string overlay) : overlay_(std::move(overlay)) { setFraction(fraction); }
+void ProgressBar::setFraction(float fraction) noexcept {
+    fraction_ = std::isnan(fraction) ? 0.0F : std::clamp(fraction, 0.0F, 1.0F);
+}
+void ProgressBar::setOverlay(std::string_view overlay) { overlay_ = overlay; }
+Size ProgressBar::measure() const { return {240.0F * layoutScale(), ImGui::GetFrameHeight()}; }
+void ProgressBar::draw() {
+    ImGui::ProgressBar(fraction_, ImVec2(measure().width, 0.0F), overlay_.empty() ? nullptr : overlay_.c_str());
+}
+
 Button::Button(std::string label) : label_(std::move(label)) {}
 void Button::setLabel(std::string_view value) { label_ = value; }
 void Button::setFontScale(float scale) { validate_font_scale(scale); font_scale_ = scale; }

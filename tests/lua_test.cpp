@@ -54,6 +54,15 @@ int main() {
         widgets:append(score)
         widgets:append(map)
         widgets:append(rgui.separator())
+        local progress = rgui.progressBar(0.25, "1 / 4")
+        assert(progress.fraction == 0.25 and progress.overlay == "1 / 4")
+        progress.fraction = 2
+        assert(progress.fraction == 1)
+        progress.fraction = -1
+        assert(progress.fraction == 0)
+        progress.overlay = ""
+        assert(rgui.progressBar().fraction == 0)
+        widgets:append(progress)
         label:setFontScale(2)
         action:setFontScale(2)
         lua_text_font_scale = label:fontScale()

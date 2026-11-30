@@ -410,6 +410,21 @@ public:
     void draw() override;
 };
 
+/// Display-only progress bar: fraction in [0, 1] (NaN reads as 0) with optional overlay text.
+class ProgressBar final : public Node {
+public:
+    explicit ProgressBar(float fraction = 0.0F, std::string overlay = {});
+    [[nodiscard]] float fraction() const noexcept { return fraction_; }
+    void setFraction(float fraction) noexcept;
+    [[nodiscard]] const std::string& overlay() const noexcept { return overlay_; }
+    void setOverlay(std::string_view overlay);
+    [[nodiscard]] Size measure() const override;
+    void draw() override;
+private:
+    float fraction_ = 0.0F;
+    std::string overlay_;
+};
+
 class Button final : public Node {
 public:
     explicit Button(std::string label = {});

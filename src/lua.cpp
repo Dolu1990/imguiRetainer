@@ -464,6 +464,14 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
         });
     state.new_usertype<Separator>("rgui.Separator", sol::no_constructor,
         sol::base_classes, sol::bases<Node>());
+    state.new_usertype<ProgressBar>("rgui.ProgressBar", sol::no_constructor,
+        sol::base_classes, sol::bases<Node>(),
+        "fraction", sol::property(
+            [locked](const ProgressBar& bar) { return locked([&] { return bar.fraction(); }); },
+            [locked](ProgressBar& bar, float value) { locked([&] { bar.setFraction(value); }); }),
+        "overlay", sol::property(
+            [locked](const ProgressBar& bar) { return locked([&] { return bar.overlay(); }); },
+            [locked](ProgressBar& bar, const std::string& value) { locked([&] { bar.setOverlay(value); }); }));
     state.new_usertype<Button>("rgui.Button", sol::no_constructor,
         sol::base_classes, sol::bases<Node>(),
         "label", sol::property(
@@ -552,6 +560,9 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
     });
     api.set_function("separator", [locked] {
         return locked([] { return std::make_shared<Separator>(); });
+    });
+    api.set_function("progressBar", [locked](sol::optional<float> fraction, sol::optional<std::string> overlay) {
+        return locked([&] { return std::make_shared<ProgressBar>(fraction.value_or(0.0F), overlay.value_or(std::string())); });
     });
     api.set_function("button", [locked](const std::string& label) {
         return locked([&] { return std::make_shared<Button>(label); });

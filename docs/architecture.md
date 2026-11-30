@@ -12,7 +12,7 @@ state.
 - Public target: `rgui::rgui`
 - Core public headers: `<rgui/rgui.hpp>` and `<rgui/ui.hpp>`; the optional
   binding target additionally exposes `<rgui/lua.hpp>`.
-- Retained nodes: `Window`, `Stack`, `Table`, `ScrollArea`, `AnchoredPanel`, `Text`, `Button`, `SliderInt`, `InputInt`, `ComboBox`, `Separator`, and `Selectable`
+- Retained nodes: `Window`, `Stack`, `Table`, `ScrollArea`, `AnchoredPanel`, `Text`, `Button`, `SliderInt`, `InputInt`, `ComboBox`, `Separator`, `ProgressBar`, and `Selectable`
 - `Window` supports normal ImGui placement or anchored main-viewport layout,
   including fixed, fill, and content-sized extents, along with decoration,
   movement, resizing, and background-alpha controls.
@@ -133,7 +133,9 @@ selections throw rather than silently changing selection. Their `onChange`
 callbacks capture the edited value and use the same attachment-aware deferred
 event queue as `SliderInt`; programmatic assignments never emit events. Both
 honor `enabled`, and fixed widths follow the tree's layout scale. `Separator`
-draws a horizontal divider across the available content width. Small exclusive
+draws a horizontal divider across the available content width. `ProgressBar`
+is display-only: its fraction is clamped to [0, 1] (NaN reads as 0), its
+optional overlay text is drawn over the bar, and it emits no events. Small exclusive
 selection groups can use existing `Selectable` nodes in table columns instead
 of requiring a separate segmented-control node.
 
