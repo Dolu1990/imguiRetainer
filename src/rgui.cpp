@@ -701,7 +701,9 @@ void Text::draw() {
     {
         const ScopedFontScale font(font_scale_);
         const std::string id = node_id_string(id_);
+        if (color_) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(color_->red(), color_->green(), color_->blue(), color_->alpha()));
         draw_text_with_id(value_.data(), value_.data() + value_.size(), ImGui::GetID(id.c_str()));
+        if (color_) ImGui::PopStyleColor();
     }
     if (enabled() && ImGui::IsItemClicked(ImGuiMouseButton_Left)) activate();
 }

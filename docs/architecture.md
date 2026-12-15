@@ -18,7 +18,7 @@ state.
   movement, resizing, and background-alpha controls.
 - `Table` supports fit, fixed, and weighted columns; per-column alignment;
   headers; row colours; and independently configured inner and outer borders.
-- `Text` and `Button` support font scaling; `Text`, `Button`, and `Selectable` support queued click callbacks.
+- `Text` and `Button` support font scaling; `Text` has an optional color override; `Text`, `Button`, and `Selectable` support queued click callbacks.
 - `Selectable` uses Dear ImGui's default sizing and flags; its selected state is owned by the caller.
 - `ScrollArea` uses Dear ImGui child flags to optionally show its border, which defaults to enabled.
 - `UiTree` optionally converts fixed layout geometry from scale-1 logical

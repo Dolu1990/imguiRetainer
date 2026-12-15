@@ -166,6 +166,11 @@ int main() {
     first->setFontScale(2.0F);
     second->setFontScale(2.0F);
     expect(first->fontScale() == 2.0F && second->fontScale() == 2.0F);
+    expect(!second->color());
+    second->setColor(rgui::Color(1.0F, 0.2F, 0.2F, 1.0F));
+    expect(second->color() == rgui::Color(1.0F, 0.2F, 0.2F, 1.0F));
+    second->setColor(std::nullopt);
+    expect(!second->color());
     for (const float invalid : {0.0F, -1.0F, std::numeric_limits<float>::infinity(),
                                 std::numeric_limits<float>::quiet_NaN()}) {
         bool text_rejected = false;

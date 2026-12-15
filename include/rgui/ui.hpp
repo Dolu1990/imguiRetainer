@@ -350,6 +350,9 @@ public:
     void setValue(std::string_view value);
     [[nodiscard]] float fontScale() const noexcept { return font_scale_; }
     void setFontScale(float scale);
+    /// Text color override; empty draws with the current style's text color.
+    [[nodiscard]] const std::optional<Color>& color() const noexcept { return color_; }
+    void setColor(std::optional<Color> color) noexcept { color_ = color; }
     void setOnClick(std::function<void(Node&)> callback);
     void activate();
     [[nodiscard]] Size measure() const override;
@@ -357,6 +360,7 @@ public:
 private:
     std::string value_;
     float font_scale_ = 1.0F;
+    std::optional<Color> color_;
     std::function<void(Node&)> on_click_;
 };
 

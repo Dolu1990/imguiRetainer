@@ -402,6 +402,16 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
         "fontScale", [locked](const Text& text) {
             return locked([&] { return text.fontScale(); });
         },
+        "color", sol::property(
+            [locked](const Text& text) {
+                return locked([&]() -> sol::optional<Color> {
+                    if (const std::optional<Color>& color = text.color()) return *color;
+                    return sol::nullopt;
+                });
+            },
+            [locked](Text& text, sol::optional<Color> color) {
+                locked([&] { text.setColor(color ? std::optional<Color>(*color) : std::nullopt); });
+            }),
         "onClick", [locked, callbackExecute](Text& text, sol::function callback) {
             auto luaCallback = std::make_shared<LuaNodeCallback>(
                 LuaNodeCallback{std::move(callback), callbackExecute});

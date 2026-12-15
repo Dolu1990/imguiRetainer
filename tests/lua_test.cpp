@@ -66,6 +66,11 @@ int main() {
         label:setFontScale(2)
         action:setFontScale(2)
         lua_text_font_scale = label:fontScale()
+        assert(label.color == nil)
+        label.color = rgui.Color(0.2, 0.4, 1.0, 1.0)
+        assert(label.color.blue == 1.0)
+        label.color = nil
+        assert(label.color == nil)
         lua_button_font_scale = action:fontScale()
         stats = rgui.table(2)
         log = rgui.scrollArea(240, 80)
