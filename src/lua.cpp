@@ -232,12 +232,14 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
         "resizeRows", [locked](Table& table, std::size_t rows) {
             locked([&] { table.resizeRows(rows); });
         },
-        "cell", [locked, state](const Table& table, std::size_t row, std::size_t column) {
-            return locked([&] {
+        "cell", [locked](const Table& table, std::size_t row, std::size_t column) {
+            // Returns the node, not a Lua value: sol2 builds that (nil for an
+            // empty cell) after this function has released the mutex. A Lua
+            // error raised while the mutex is held would leave it locked.
+            return locked([&]() -> NodePtr {
                 if (row == 0) throw std::invalid_argument("table row indices start at 1");
                 if (column == 0) throw std::invalid_argument("table column indices start at 1");
-                const NodePtr child = table.cell(row - 1, column - 1);
-                return child ? sol::make_object(state, child) : sol::make_object(state, sol::nil);
+                return table.cell(row - 1, column - 1);
             });
         },
         "setCell", [locked](Table& table, std::size_t row, std::size_t column, Node& child) {
@@ -560,13 +562,17 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
     });
     api.set_function("comboBox", [locked](sol::table options, int selected) {
         if (selected < 1) throw std::out_of_range("Combo box selection is one-based");
-        return locked([&] {
-            std::vector<std::string> labels;
-            labels.reserve(options.size());
-            for (std::size_t index = 1; index <= options.size(); ++index)
-                labels.push_back(options.get<std::string>(index));
-            return std::make_shared<ComboBox>(std::move(labels), selected - 1);
-        });
+        // Read the script's table before taking the mutex: reading it can
+        // raise a Lua error, which would leave the mutex locked.
+        std::vector<std::string> labels;
+        const std::size_t count = options.size();
+        labels.reserve(count);
+        for (std::size_t index = 1; index <= count; ++index) {
+            auto label = options.get<sol::optional<std::string>>(index);
+            if (!label) throw std::invalid_argument("Combo box options must be strings");
+            labels.push_back(std::move(*label));
+        }
+        return locked([&] { return std::make_shared<ComboBox>(std::move(labels), selected - 1); });
     });
     api.set_function("separator", [locked] {
         return locked([] { return std::make_shared<Separator>(); });

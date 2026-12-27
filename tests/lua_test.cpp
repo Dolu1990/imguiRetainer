@@ -7,6 +7,8 @@
 #include <mutex>
 #include <iostream>
 #include <stdexcept>
+#include <string>
+#include <thread>
 
 int main() {
     sol::state lua;
@@ -238,6 +240,20 @@ int main() {
         invalid_mixed_auto_window_extent.valid() || invalid_secondary_auto_window_extent.valid() ||
         invalid_anchored_panel_auto_extent.valid() ||
         invalid_text_font_scale.valid() || invalid_button_font_scale.valid()) return 1;
+
+    // An option that is not text is refused with a message, and the mutex is
+    // free afterwards: script values are read before it is taken.
+    const sol::protected_function_result invalid_combo_option = lua.safe_script(
+        "rgui.comboBox({'Open', {}}, 1)", sol::script_pass_on_error);
+    if (invalid_combo_option.valid()) return 1;
+    const sol::error invalid_combo_error = invalid_combo_option;
+    if (std::string(invalid_combo_error.what()).find("Combo box options must be strings") == std::string::npos) return 1;
+    bool mutex_free = false;
+    std::thread([&] {
+        mutex_free = mutex.try_lock();
+        if (mutex_free) mutex.unlock();
+    }).join();
+    if (!mutex_free) return 1;
 
     const sol::protected_function_result callback_result = lua.safe_script(R"(
         failing_button = rgui.button("Fails")
