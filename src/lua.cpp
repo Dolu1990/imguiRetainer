@@ -130,7 +130,7 @@ void callbackExecuteDefault(sol::function& callback, std::vector<sol::object>& a
 }
 
 void bindLua(sol::state_view state, std::recursive_mutex& mutex,
-             std::function<void(sol::function&, std::vector<sol::object>&)> callbackExecute) {
+             std::function<void(sol::function&, std::vector<sol::object>&)> callbackExecute, bool bindTree) {
     sol::table api = state["rgui"].get_or_create<sol::table>();
     const auto locked = [&mutex](auto&& body) -> decltype(auto) {
         std::lock_guard guard(mutex);
@@ -523,12 +523,15 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             });
         },
         "activate", [locked](Selectable& selectable) { locked([&] { selectable.activate(); }); });
-    state.new_usertype<UiTree>("rgui.UiTree", sol::constructors<UiTree()>(),
-        "setRoot", [locked](UiTree& tree, Node& root) {
-            locked([&] { tree.setRoot(root.shared_from_this()); });
-        },
-        "draw", [locked](UiTree& tree) { locked([&] { tree.draw(); }); },
-        "flushEvents", [locked](UiTree& tree) { return locked([&] { return tree.flushEvents(); }); });
+    if (bindTree) {
+        state.new_usertype<UiTree>("rgui.UiTree", sol::constructors<UiTree()>(),
+            "setRoot", [locked](UiTree& tree, Node& root) {
+                locked([&] { tree.setRoot(root.shared_from_this()); });
+            },
+            "draw", [locked](UiTree& tree) { locked([&] { tree.draw(); }); },
+            "flushEvents", [locked](UiTree& tree) { return locked([&] { return tree.flushEvents(); }); });
+        api.set_function("tree", [locked] { return locked([] { return UiTree{}; }); });
+    }
 
     api.set_function("stack", [locked](const std::string& axis) {
         return locked([&] { return std::make_shared<Stack>(axis_from_string(axis)); });
@@ -580,7 +583,6 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
     api.set_function("selectable", [locked](const std::string& label) {
         return locked([&] { return std::make_shared<Selectable>(label); });
     });
-    api.set_function("tree", [locked] { return locked([] { return UiTree{}; }); });
 }
 
 } // namespace rgui
