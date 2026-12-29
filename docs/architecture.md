@@ -115,6 +115,11 @@ Callback errors, including Lua errors, propagate from `flushEvents()` to the
 embedding application. Structural changes, including container edits and table
 row/cell edits, are not permitted while `UiTree::draw()` is running.
 
+A tree is at most `max_tree_depth` (64) levels deep, a root alone being one.
+`append`, `replace` and `setCell` throw `std::length_error` for a node whose
+subtree would not fit below its new parent, because attaching, drawing and
+destroying a tree recurse once per level and the nodes may come from a script.
+
 `SliderInt` provides bounded integer editing with a visible numeric value. Its
 range is immutable and limited to ImGui's signed half-range bounds. An optional
 constructor boolean enables logarithmic dragging, including zero endpoints; it

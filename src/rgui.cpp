@@ -127,6 +127,13 @@ Size Node::measure(const SizeProposal&) const { return measure(); }
 void Node::draw(Size) { draw(); }
 float Node::layoutScale() const noexcept { return tree_ ? tree_->layoutScale() : 1.0F; }
 void Node::set_tree_recursive(UiTree* tree) noexcept { if (tree_ != tree) { tree_ = tree; ++attachment_generation_; } }
+std::size_t Node::subtree_height() const noexcept { return 1; }
+void Node::check_depth(const Node& child) const {
+    // Both walks are bounded: every tree and every detached subtree already passed this check.
+    std::size_t levels = child.subtree_height();
+    for (const Node* ancestor = this; ancestor; ancestor = ancestor->parent_) ++levels;
+    if (levels > max_tree_depth) throw std::length_error("rgui tree cannot be deeper than " + std::to_string(max_tree_depth) + " levels");
+}
 
 Color::Color(float red, float green, float blue, float alpha)
     : red_(red), green_(green), blue_(blue), alpha_(alpha) {
@@ -141,6 +148,11 @@ void Container::set_tree_recursive(UiTree* tree) noexcept {
     Node::set_tree_recursive(tree);
     for (const NodePtr& child : children_) child->set_tree_recursive(tree);
 }
+std::size_t Container::subtree_height() const noexcept {
+    std::size_t below = 0;
+    for (const NodePtr& child : children_) below = std::max(below, child->subtree_height());
+    return below + 1;
+}
 void Container::append(NodePtr child) {
     if (tree_ && tree_->drawing_) throw std::logic_error("rgui cannot change structure while drawing");
     if (!child) throw std::invalid_argument("rgui cannot append a null node");
@@ -148,6 +160,7 @@ void Container::append(NodePtr child) {
     for (Node* ancestor = this; ancestor; ancestor = ancestor->parent_) {
         if (ancestor == child.get()) throw std::logic_error("rgui cannot introduce a tree cycle");
     }
+    check_depth(*child);
     child->parent_ = this;
     child->set_tree_recursive(tree_);
     children_.push_back(std::move(child));
@@ -173,6 +186,7 @@ NodePtr Container::replace(Node& old_child, NodePtr new_child) {
     for (Node* ancestor = this; ancestor; ancestor = ancestor->parent_) {
         if (ancestor == new_child.get()) throw std::logic_error("rgui cannot introduce a tree cycle");
     }
+    check_depth(*new_child);
 
     NodePtr old_child_ptr = std::move(*position);
     old_child_ptr->parent_ = nullptr;
@@ -295,6 +309,15 @@ Table::~Table() {
         }
     }
 }
+std::size_t Table::subtree_height() const noexcept {
+    std::size_t below = 0;
+    for (const Row& configured_row : rows_) {
+        for (const NodePtr& child : configured_row.cells) {
+            if (child) below = std::max(below, child->subtree_height());
+        }
+    }
+    return below + 1;
+}
 void Table::set_tree_recursive(UiTree* tree) noexcept {
     Node::set_tree_recursive(tree);
     for (Row& configured_row : rows_) {
@@ -342,6 +365,7 @@ void Table::setCell(std::size_t row_index, std::size_t column_index, NodePtr chi
     for (Node* ancestor = this; ancestor; ancestor = ancestor->parent_) {
         if (ancestor == child.get()) throw std::logic_error("rgui cannot introduce a tree cycle");
     }
+    check_depth(*child);
     if (row_index >= rows()) resizeRows(row_index + 1);
     NodePtr& destination = rows_[row_index].cells[column_index];
     detach(destination);
