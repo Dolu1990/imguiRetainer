@@ -206,6 +206,39 @@ int main() {
     expect(rejected_null_replacement && rejected_parented_replacement && rejected_cycle_replacement &&
            root->children()[2] == replacement);
 
+    // A tree is at most max_tree_depth levels deep, whichever end it grows from.
+    {
+        std::vector<std::shared_ptr<rgui::Stack>> chain;
+        for (std::size_t level = 0; level < rgui::max_tree_depth; ++level) {
+            chain.push_back(std::make_shared<rgui::Stack>());
+            if (level) chain[level - 1]->append(chain[level]);
+        }
+        auto leaf = std::make_shared<rgui::Text>("leaf");
+        auto above = std::make_shared<rgui::Stack>();
+        auto deep_table = std::make_shared<rgui::Table>(1);
+        auto holder = std::make_shared<rgui::Stack>();
+        auto held = std::make_shared<rgui::Text>("held");
+        holder->append(held);
+        bool rejected_below = false;
+        bool rejected_above = false;
+        bool rejected_cell = false;
+        bool rejected_deep_replacement = false;
+        try { chain.back()->append(leaf); } catch (const std::length_error&) { rejected_below = true; }
+        try { above->append(chain.front()); } catch (const std::length_error&) { rejected_above = true; }
+        try { deep_table->setCell(0, 0, chain.front()); } catch (const std::length_error&) { rejected_cell = true; }
+        try { (void)holder->replace(*held, chain.front()); } catch (const std::length_error&) { rejected_deep_replacement = true; }
+        expect(rejected_below && rejected_above && rejected_cell && rejected_deep_replacement &&
+               leaf->parent() == nullptr && chain.front()->parent() == nullptr && above->children().empty() &&
+               deep_table->rows() == 0 && holder->children()[0] == held);
+        // One level less leaves room for one more, at either end.
+        const rgui::NodePtr removed = chain[rgui::max_tree_depth - 2]->remove(*chain.back());
+        chain[rgui::max_tree_depth - 2]->append(leaf);
+        expect(removed == chain.back() && leaf->parent() == chain[rgui::max_tree_depth - 2].get());
+        (void)chain[rgui::max_tree_depth - 2]->remove(*leaf);
+        above->append(chain.front());
+        expect(chain.front()->parent() == above.get());
+    }
+
     auto anchored_old = std::make_shared<rgui::Text>("anchored old");
     auto anchored_new = std::make_shared<rgui::Button>("anchored new");
     rgui::AnchoredPanel replacement_panel({100.0F, 50.0F});

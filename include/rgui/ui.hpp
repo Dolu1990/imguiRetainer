@@ -54,6 +54,11 @@ using NodePtr = std::shared_ptr<Node>;
 
 /// A retained Dear ImGui node. Implementations use the current ImGui context
 /// directly and may include imgui.h in their implementation.
+/// Most levels of nodes in one tree, a root alone being one. Attaching, drawing
+/// and destroying a tree recurse once per level, so the nodes of a script must
+/// not be able to nest without end.
+inline constexpr std::size_t max_tree_depth = 64;
+
 class Node : public std::enable_shared_from_this<Node> {
 public:
     Node();
@@ -95,6 +100,11 @@ private:
     friend class ComboBox;
     friend class UiTree;
     virtual void set_tree_recursive(UiTree* tree) noexcept;
+    /// Levels of this node's subtree, itself included.
+    [[nodiscard]] virtual std::size_t subtree_height() const noexcept;
+    /// Throws std::length_error when child attached below this node would make
+    /// a tree deeper than max_tree_depth.
+    void check_depth(const Node& child) const;
     NodeId id_;
     Node* parent_ = nullptr;
     UiTree* tree_ = nullptr;
@@ -121,6 +131,7 @@ protected:
     void draw_child(Node& child, Size resolved_size);
     void draw_children();
     void set_tree_recursive(UiTree* tree) noexcept override;
+    [[nodiscard]] std::size_t subtree_height() const noexcept override;
     std::vector<NodePtr> children_;
 };
 
@@ -207,6 +218,7 @@ private:
     void detach(NodePtr& child) noexcept;
     void draw_cell(Node& child);
     void set_tree_recursive(UiTree* tree) noexcept override;
+    [[nodiscard]] std::size_t subtree_height() const noexcept override;
     std::vector<Column> columns_;
     std::vector<Row> rows_;
     bool inner_horizontal_borders_ = true;
