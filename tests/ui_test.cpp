@@ -206,6 +206,17 @@ int main() {
     expect(rejected_null_replacement && rejected_parented_replacement && rejected_cycle_replacement &&
            root->children()[2] == replacement);
 
+    // A table has 1 to max_table_columns columns, checked before they are allocated.
+    {
+        bool rejected_none = false;
+        bool rejected_wide = false;
+        bool rejected_huge = false;
+        try { (void)rgui::Table(0); } catch (const std::invalid_argument&) { rejected_none = true; }
+        try { (void)rgui::Table(rgui::max_table_columns + 1); } catch (const std::invalid_argument&) { rejected_wide = true; }
+        try { (void)rgui::Table(static_cast<std::size_t>(-1)); } catch (const std::invalid_argument&) { rejected_huge = true; }
+        expect(rejected_none && rejected_wide && rejected_huge && rgui::Table(rgui::max_table_columns).columns() == rgui::max_table_columns);
+    }
+
     // A tree is at most max_tree_depth levels deep, whichever end it grows from.
     {
         std::vector<std::shared_ptr<rgui::Stack>> chain;

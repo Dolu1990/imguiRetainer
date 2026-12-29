@@ -299,9 +299,15 @@ void Window::draw() {
     ImGui::End();
 }
 
-Table::Table(std::size_t columns) : columns_(columns) {
+namespace {
+// Before the columns are allocated: the count may come from a script.
+std::size_t checked_columns(std::size_t columns) {
     if (columns == 0) throw std::invalid_argument("rgui table requires at least one column");
+    if (columns > max_table_columns) throw std::invalid_argument("rgui table cannot have more than 511 columns");
+    return columns;
 }
+}
+Table::Table(std::size_t columns) : columns_(checked_columns(columns)) {}
 Table::~Table() {
     for (Row& configured_row : rows_) {
         for (NodePtr& child : configured_row.cells) {

@@ -58,6 +58,8 @@ using NodePtr = std::shared_ptr<Node>;
 /// and destroying a tree recurse once per level, so the nodes of a script must
 /// not be able to nest without end.
 inline constexpr std::size_t max_tree_depth = 64;
+/// Most columns of a table: Dear ImGui supports fewer than 512 and checks it with an assertion only.
+inline constexpr std::size_t max_table_columns = 511;
 
 class Node : public std::enable_shared_from_this<Node> {
 public:
