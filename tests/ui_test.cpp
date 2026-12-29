@@ -206,6 +206,24 @@ int main() {
     expect(rejected_null_replacement && rejected_parented_replacement && rejected_cycle_replacement &&
            root->children()[2] == replacement);
 
+    // A table has 1 to max_table_columns columns, checked before they are allocated.
+    {
+        bool rejected_none = false;
+        bool rejected_wide = false;
+        bool rejected_huge = false;
+        try { (void)rgui::Table(0); } catch (const std::invalid_argument&) { rejected_none = true; }
+        try { (void)rgui::Table(rgui::max_table_columns + 1); } catch (const std::invalid_argument&) { rejected_wide = true; }
+        try { (void)rgui::Table(static_cast<std::size_t>(-1)); } catch (const std::invalid_argument&) { rejected_huge = true; }
+        expect(rejected_none && rejected_wide && rejected_huge && rgui::Table(rgui::max_table_columns).columns() == rgui::max_table_columns);
+        // A header has at most max_table_header_bytes bytes; a refused one changes nothing.
+        rgui::Table headed(2);
+        bool rejected_header = false;
+        headed.setHeader(0, std::string(rgui::max_table_header_bytes, 'h'));
+        headed.setHeader(1, "kept");
+        try { headed.setHeader(1, std::string(rgui::max_table_header_bytes + 1, 'h')); } catch (const std::invalid_argument&) { rejected_header = true; }
+        expect(rejected_header && headed.header(0).size() == rgui::max_table_header_bytes && headed.header(1) == "kept");
+    }
+
     // A tree is at most max_tree_depth levels deep, whichever end it grows from.
     {
         std::vector<std::shared_ptr<rgui::Stack>> chain;

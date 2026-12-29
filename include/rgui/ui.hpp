@@ -56,6 +56,11 @@ using NodePtr = std::shared_ptr<Node>;
 /// and destroying a tree recurse once per level, so the nodes of a script must
 /// not be able to nest without end.
 inline constexpr std::size_t max_tree_depth = 64;
+/// Most columns of a table: Dear ImGui supports fewer than 512 and checks it with an assertion only.
+inline constexpr std::size_t max_table_columns = 511;
+/// Most bytes of a column header. Dear ImGui keeps the headers of a table in one buffer, each
+/// with its end mark, and the place of each in 16 bits: 511 headers of 63 bytes stay below 32768.
+inline constexpr std::size_t max_table_header_bytes = 63;
 
 /// A retained Dear ImGui node. Implementations use the current ImGui context
 /// directly and may include imgui.h in their implementation.

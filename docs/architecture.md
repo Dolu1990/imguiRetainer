@@ -18,6 +18,9 @@ state.
   movement, resizing, and background-alpha controls.
 - `Table` supports fit, fixed, and weighted columns; per-column alignment;
   headers; row colours; and independently configured inner and outer borders.
+  It has 1 to `max_table_columns` (511) columns, Dear ImGui's limit, and a
+  header has at most `max_table_header_bytes` (63) bytes: Dear ImGui keeps the
+  place of each header of a table in 16 bits.
 - `Text` and `Button` support font scaling; `Text` has an optional color override; `Text`, `Button`, and `Selectable` support queued click callbacks.
 - `Selectable` uses Dear ImGui's default sizing and flags; its selected state is owned by the caller.
 - `ScrollArea` uses Dear ImGui child flags to optionally show its border, which defaults to enabled.

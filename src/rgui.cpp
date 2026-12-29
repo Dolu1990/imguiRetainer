@@ -299,9 +299,15 @@ void Window::draw() {
     ImGui::End();
 }
 
-Table::Table(std::size_t columns) : columns_(columns) {
+namespace {
+// Before the columns are allocated: the count may come from a script.
+std::size_t checked_columns(std::size_t columns) {
     if (columns == 0) throw std::invalid_argument("rgui table requires at least one column");
+    if (columns > max_table_columns) throw std::invalid_argument("rgui table cannot have more than " + std::to_string(max_table_columns) + " columns");
+    return columns;
 }
+}
+Table::Table(std::size_t columns) : columns_(checked_columns(columns)) {}
 Table::~Table() {
     for (Row& configured_row : rows_) {
         for (NodePtr& child : configured_row.cells) {
@@ -392,7 +398,9 @@ const Table::Column& Table::column(std::size_t index) const {
     return columns_[index];
 }
 void Table::setHeader(std::size_t column, std::string_view value) {
-    this->column(column).header = value;
+    Column& configured = this->column(column);
+    if (value.size() > max_table_header_bytes) throw std::invalid_argument("rgui table header cannot be longer than " + std::to_string(max_table_header_bytes) + " bytes");
+    configured.header = value;
 }
 std::string_view Table::header(std::size_t column) const {
     return this->column(column).header;
