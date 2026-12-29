@@ -150,6 +150,12 @@ Lua-exposed rgui object access with the embedding application's draw and event
 flush points. The embedding must still ensure Lua callbacks are flushed on the
 Lua-owning thread; the mutex does not make Lua state access thread-safe.
 
+A Lua callback is kept as a `sol::main_function`, a reference made on the
+state's main thread. A script may register a callback from a coroutine, and a
+`sol::function` would keep that coroutine's `lua_State*` without keeping the
+coroutine alive. The node a click callback receives is pushed as its shared
+pointer, so a script that keeps it keeps the node alive.
+
 `rgui.tree()` and `rgui.UiTree` let a script own a tree and call `draw()`, which
 runs Dear ImGui on the calling thread. An embedding whose scripts run on another
 thread than the one that draws, or are not trusted, passes `bindTree = false`:

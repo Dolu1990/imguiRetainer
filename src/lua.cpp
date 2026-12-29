@@ -99,29 +99,41 @@ WindowLayout window_layout_from_lua(const sol::object& width, const sol::object&
     return {{width_value, height_value}, width_extent, height_extent, primary, secondary};
 }
 
+// A callback is kept long after the call that registered it. A sol::function remembers the Lua
+// thread it was made on without keeping it alive, and a script may register from a coroutine that
+// is collected later: the kept function is anchored to the state's main thread instead.
 struct LuaNodeCallback {
-    sol::function function;
-    std::function<void(sol::function&, std::vector<sol::object>&)> execute;
+    sol::main_function function;
+    std::function<void(sol::main_function&, std::vector<sol::object>&)> execute;
 };
 
-sol::object node_to_lua(sol::function& callback, Node& node) {
-    if (auto* text = dynamic_cast<Text*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*text));
+// The one-argument conversion finds the main thread. sol::main_function(state, callback) does
+// not: it keeps the state it is given, a coroutine's included.
+sol::main_function kept(const sol::function& callback) {
+    return sol::main_function(callback);
+}
+
+// The node as its callback receives it: an owning pointer, as the factories return, so that a
+// script may keep the argument for as long as it likes.
+sol::object node_to_lua(sol::main_function& callback, Node& node) {
+    std::shared_ptr<Node> owner = node.shared_from_this();
+    if (auto text = std::dynamic_pointer_cast<Text>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(text));
     }
-    if (auto* button = dynamic_cast<Button*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*button));
+    if (auto button = std::dynamic_pointer_cast<Button>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(button));
     }
-    if (auto* selectable = dynamic_cast<Selectable*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*selectable));
+    if (auto selectable = std::dynamic_pointer_cast<Selectable>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(selectable));
     }
-    return sol::make_object(callback.lua_state(), std::ref(node));
+    return sol::make_object(callback.lua_state(), std::move(owner));
 }
 
 } // namespace
 
 
 
-void callbackExecuteDefault(sol::function& callback, std::vector<sol::object>& args){
+void callbackExecuteDefault(sol::main_function& callback, std::vector<sol::object>& args){
     sol::protected_function_result result = callback(sol::as_args(args));
     if (!result.valid()) {
         sol::error error = result;
@@ -130,7 +142,7 @@ void callbackExecuteDefault(sol::function& callback, std::vector<sol::object>& a
 }
 
 void bindLua(sol::state_view state, std::recursive_mutex& mutex,
-             std::function<void(sol::function&, std::vector<sol::object>&)> callbackExecute, bool bindTree) {
+             std::function<void(sol::main_function&, std::vector<sol::object>&)> callbackExecute, bool bindTree) {
     sol::table api = state["rgui"].get_or_create<sol::table>();
     const auto locked = [&mutex](auto&& body) -> decltype(auto) {
         std::lock_guard guard(mutex);
@@ -416,7 +428,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             }),
         "onClick", [locked, callbackExecute](Text& text, sol::function callback) {
             auto luaCallback = std::make_shared<LuaNodeCallback>(
-                LuaNodeCallback{std::move(callback), callbackExecute});
+                LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 text.setOnClick([luaCallback](Node& node) {
                     std::vector<sol::object> args{node_to_lua(luaCallback->function, node)};
@@ -432,7 +444,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             [locked](SliderInt& slider, int value) { locked([&] { slider.setValue(value); }); }),
         "onChange", [locked, callbackExecute](SliderInt& slider, sol::function callback) {
             auto luaCallback = std::make_shared<LuaNodeCallback>(
-                LuaNodeCallback{std::move(callback), callbackExecute});
+                LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 slider.setOnChange([luaCallback](int value) {
                     sol::state_view lua(luaCallback->function.lua_state());
@@ -447,7 +459,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             [locked](const InputInt& input) { return locked([&] { return input.value(); }); },
             [locked](InputInt& input, int value) { locked([&] { input.setValue(value); }); }),
         "onChange", [locked, callbackExecute](InputInt& input, sol::function callback) {
-            auto luaCallback = std::make_shared<LuaNodeCallback>(LuaNodeCallback{std::move(callback), callbackExecute});
+            auto luaCallback = std::make_shared<LuaNodeCallback>(LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 input.setOnChange([luaCallback](int value) {
                     sol::state_view lua(luaCallback->function.lua_state());
@@ -465,7 +477,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
                 locked([&] { combo.setSelected(value - 1); });
             }),
         "onChange", [locked, callbackExecute](ComboBox& combo, sol::function callback) {
-            auto luaCallback = std::make_shared<LuaNodeCallback>(LuaNodeCallback{std::move(callback), callbackExecute});
+            auto luaCallback = std::make_shared<LuaNodeCallback>(LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 combo.setOnChange([luaCallback](int index) {
                     sol::state_view lua(luaCallback->function.lua_state());
@@ -497,7 +509,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
         },
         "onClick", [locked, callbackExecute](Button& button, sol::function callback) {
             auto luaCallback = std::make_shared<LuaNodeCallback>(
-                LuaNodeCallback{std::move(callback), callbackExecute});
+                LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 button.setOnClick([luaCallback](Node& node) {
                     std::vector<sol::object> args{node_to_lua(luaCallback->function, node)};
@@ -516,7 +528,7 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             [locked](Selectable& selectable, bool value) { locked([&] { selectable.setSelected(value); }); }),
         "onClick", [locked, callbackExecute](Selectable& selectable, sol::function callback) {
             auto luaCallback = std::make_shared<LuaNodeCallback>(
-                LuaNodeCallback{std::move(callback), callbackExecute});
+                LuaNodeCallback{kept(callback), callbackExecute});
             locked([&] {
                 selectable.setOnClick([luaCallback](Node& node) {
                     std::vector<sol::object> args{node_to_lua(luaCallback->function, node)};
