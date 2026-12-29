@@ -10,11 +10,33 @@
 #include <string>
 #include <thread>
 
+// Without bindTree a script builds nodes and reaches no UiTree, so it cannot draw.
+static bool treeLeftOut() {
+    sol::state lua;
+    lua.open_libraries(sol::lib::base);
+    std::recursive_mutex mutex;
+    rgui::bindLua(lua, mutex, rgui::callbackExecuteDefault, false);
+    const sol::protected_function_result result = lua.safe_script(R"(
+        local root = rgui.stack("vertical")
+        root:append(rgui.text("Status"))
+        return rgui.tree == nil and _G["rgui.UiTree"] == nil
+    )", sol::script_pass_on_error);
+    return result.valid() && result.get<bool>();
+}
+
 int main() {
+    if (!treeLeftOut()) {
+        std::cerr << "rgui.tree is bound although bindTree is false\n";
+        return 1;
+    }
     sol::state lua;
     lua.open_libraries(sol::lib::base);
     std::recursive_mutex mutex;
     rgui::bindLua(lua, mutex, rgui::callbackExecuteDefault);
+    if (!lua["rgui"]["tree"].is<sol::function>()) {
+        std::cerr << "rgui.tree is missing by default\n";
+        return 1;
+    }
 
     const sol::protected_function_result result = lua.safe_script(R"(
         panel = rgui.anchoredPanel(320, 100)

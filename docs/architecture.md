@@ -144,6 +144,11 @@ Lua-exposed rgui object access with the embedding application's draw and event
 flush points. The embedding must still ensure Lua callbacks are flushed on the
 Lua-owning thread; the mutex does not make Lua state access thread-safe.
 
+`rgui.tree()` and `rgui.UiTree` let a script own a tree and call `draw()`, which
+runs Dear ImGui on the calling thread. An embedding whose scripts run on another
+thread than the one that draws, or are not trusted, passes `bindTree = false`:
+scripts then build nodes only, and the embedding owns each `UiTree`.
+
 ## Build checks
 
 ```sh
