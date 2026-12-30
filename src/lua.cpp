@@ -229,12 +229,15 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
             [locked](const Window& window) { return locked([&] { return window.resizable(); }); },
             [locked](Window& window, bool value) { locked([&] { window.setResizable(value); }); }),
         "setScreenLayout", sol::overload(
+            // The extents are Lua values: read before the GUI mutex is taken, as everywhere here.
             [locked](Window& window, const sol::object& width, const sol::object& height, Anchor primary) {
-                locked([&] { window.setScreenLayout(window_layout_from_lua(width, height, primary)); });
+                const WindowLayout layout = window_layout_from_lua(width, height, primary);
+                locked([&] { window.setScreenLayout(layout); });
             },
             [locked](Window& window, const sol::object& width, const sol::object& height,
                      Anchor primary, Anchor secondary) {
-                locked([&] { window.setScreenLayout(window_layout_from_lua(width, height, primary, secondary)); });
+                const WindowLayout layout = window_layout_from_lua(width, height, primary, secondary);
+                locked([&] { window.setScreenLayout(layout); });
             }),
         "clearScreenLayout", [locked](Window& window) { locked([&] { window.clearScreenLayout(); }); });
     state.new_usertype<Table>("rgui.Table", sol::no_constructor,
@@ -551,10 +554,12 @@ void bindLua(sol::state_view state, std::recursive_mutex& mutex,
         return locked([&] { return std::make_shared<Stack>(axis_from_string(axis)); });
     });
     api.set_function("anchoredPanel", [locked](const sol::object& width, const sol::object& height) {
+        // The extents are Lua values: read before the GUI mutex is taken.
+        const std::pair<float, PanelExtent> width_pair = panel_extent_from_lua(width);
+        const std::pair<float, PanelExtent> height_pair = panel_extent_from_lua(height);
         return locked([&] {
-            const auto [width_value, width_extent] = panel_extent_from_lua(width);
-            const auto [height_value, height_extent] = panel_extent_from_lua(height);
-            return std::make_shared<AnchoredPanel>(Size{width_value, height_value}, width_extent, height_extent);
+            return std::make_shared<AnchoredPanel>(Size{width_pair.first, height_pair.first},
+                                                   width_pair.second, height_pair.second);
         });
     });
     api.set_function("window", [locked](const std::string& title) {

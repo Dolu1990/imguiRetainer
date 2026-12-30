@@ -545,13 +545,13 @@ void Table::draw() {
 }
 
 ScrollArea::ScrollArea(Size size) : size_(size) {
-    if (size.width < 0.0F || size.height < 0.0F) {
-        throw std::invalid_argument("rgui scroll area size cannot be negative");
+    if (!std::isfinite(size.width) || !std::isfinite(size.height) || size.width < 0.0F || size.height < 0.0F) {
+        throw std::invalid_argument("rgui scroll area size must be finite and cannot be negative");
     }
 }
 void ScrollArea::setSize(Size size) {
-    if (size.width < 0.0F || size.height < 0.0F) {
-        throw std::invalid_argument("rgui scroll area size cannot be negative");
+    if (!std::isfinite(size.width) || !std::isfinite(size.height) || size.width < 0.0F || size.height < 0.0F) {
+        throw std::invalid_argument("rgui scroll area size must be finite and cannot be negative");
     }
     size_ = size;
 }
@@ -601,6 +601,9 @@ void validate_anchor_point(AnchorPoint point) {
 void validate_anchor(Anchor anchor) {
     validate_anchor_point(anchor.self);
     validate_anchor_point(anchor.target);
+    if (!std::isfinite(anchor.offsetX) || !std::isfinite(anchor.offsetY)) {
+        throw std::invalid_argument("rgui anchor offsets must be finite");
+    }
 }
 
 std::optional<float> proposed_axis(float primary_target, float secondary_target,
@@ -611,9 +614,10 @@ std::optional<float> proposed_axis(float primary_target, float secondary_target,
     return result >= 0.0F ? std::optional<float>{result} : std::nullopt;
 }
 
+// Written so that a value that is not a number fails too: it compares false with everything.
 void validate_size(Size size) {
-    if (size.width < 0.0F || size.height < 0.0F) {
-        throw std::invalid_argument("rgui panel size cannot be negative");
+    if (!std::isfinite(size.width) || !std::isfinite(size.height) || size.width < 0.0F || size.height < 0.0F) {
+        throw std::invalid_argument("rgui panel size must be finite and cannot be negative");
     }
 }
 void validate_panel_extent(PanelExtent extent) {

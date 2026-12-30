@@ -263,6 +263,16 @@ int main() {
         invalid_anchored_panel_auto_extent.valid() ||
         invalid_text_font_scale.valid() || invalid_button_font_scale.valid()) return 1;
 
+    // A size or an anchor offset that is not finite is refused, like a negative size.
+    for (const char* script : {
+            "rgui.anchoredPanel(0/0, 100)", "rgui.anchoredPanel(100, 1/0)",
+            "overlay:setScreenLayout(0/0, 50, rgui.Anchor('top_left', 'top_left'))",
+            "overlay:setScreenLayout(100, 50, rgui.Anchor('center', 'center', 1/0, 0))",
+            "overlay:setScreenLayout(100, 50, rgui.Anchor('center', 'center', 0, 0/0))",
+            "rgui.scrollArea(0/0, 10)", "rgui.scrollArea(10, 1/0)"}) {
+        if (lua.safe_script(script, sol::script_pass_on_error).valid()) return 1;
+    }
+
     // An option that is not text is refused with a message, and the mutex is
     // free afterwards: script values are read before it is taken.
     const sol::protected_function_result invalid_combo_option = lua.safe_script(
