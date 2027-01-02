@@ -113,7 +113,10 @@ text value therefore does not interrupt Dear ImGui interaction state. A
 selectable's selected state remains caller-owned. Click callbacks are queued and
 must be delivered by `UiTree::flushEvents()` at an application-selected safe
 point. A queued callback is discarded when its target is detached, reattached
-to another tree, or destroyed before dispatch.
+to another tree, or destroyed before dispatch. In the Lua bindings a click
+callback receives its node as an owning pointer, like the handle a factory
+returns: the embedding may run the callback later, and a script may keep the
+argument.
 Callback errors, including Lua errors, propagate from `flushEvents()` to the
 embedding application. Structural changes, including container edits and table
 row/cell edits, are not permitted while `UiTree::draw()` is running.

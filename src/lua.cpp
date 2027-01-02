@@ -104,17 +104,21 @@ struct LuaNodeCallback {
     std::function<void(sol::function&, std::vector<sol::object>&)> execute;
 };
 
+// The node as its callback receives it: an owning pointer, as the factories return. The
+// callback may run later than this call, and a script may keep its argument: a reference would
+// outlive the node.
 sol::object node_to_lua(sol::function& callback, Node& node) {
-    if (auto* text = dynamic_cast<Text*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*text));
+    std::shared_ptr<Node> owner = node.shared_from_this();
+    if (auto text = std::dynamic_pointer_cast<Text>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(text));
     }
-    if (auto* button = dynamic_cast<Button*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*button));
+    if (auto button = std::dynamic_pointer_cast<Button>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(button));
     }
-    if (auto* selectable = dynamic_cast<Selectable*>(&node)) {
-        return sol::make_object(callback.lua_state(), std::ref(*selectable));
+    if (auto selectable = std::dynamic_pointer_cast<Selectable>(owner)) {
+        return sol::make_object(callback.lua_state(), std::move(selectable));
     }
-    return sol::make_object(callback.lua_state(), std::ref(node));
+    return sol::make_object(callback.lua_state(), std::move(owner));
 }
 
 } // namespace

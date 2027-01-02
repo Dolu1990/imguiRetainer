@@ -313,6 +313,38 @@ int main() {
     } catch (const std::runtime_error&) {
         callback_error_propagated = true;
     }
+    // A callback may keep the node it was given: the argument owns the node, so it is still
+    // there once the tree and the script's own handle have let it go.
+    bool callback_keeps_node = false;
+    {
+        lua.safe_script(R"(
+            kept_root = rgui.stack("vertical")
+            kept_button = rgui.button("Kept")
+            kept_button:onClick(function(node) kept_node = node end)
+            kept_root:append(kept_button)
+        )");
+        rgui::UiTree kept_tree;
+        std::weak_ptr<rgui::Button> watched;
+        {
+            const std::shared_ptr<rgui::Stack> kept_root = lua["kept_root"];
+            const std::shared_ptr<rgui::Button> kept_button = lua["kept_button"];
+            watched = kept_button;
+            kept_tree.setRoot(kept_root);
+            kept_button->activate();
+        }
+        const bool delivered = kept_tree.flushEvents() == 1;
+        const sol::protected_function_result kept_label = lua.safe_script(R"(
+            kept_button = nil
+            kept_root:clear()
+            collectgarbage()
+            collectgarbage()
+            return kept_node.label
+        )", sol::script_pass_on_error);
+        const bool alive = !watched.expired();
+        const bool readable = kept_label.valid() && kept_label.get<std::string>() == "Kept";
+        lua.safe_script("kept_node = nil collectgarbage() collectgarbage()");
+        callback_keeps_node = delivered && alive && readable && watched.expired();
+    }
     return panel->size().width == 320.0F && panel->size().height == 100.0F &&
                    full_panel->widthExtent() == rgui::PanelExtent::fill &&
                    full_panel->heightExtent() == rgui::PanelExtent::fill &&
@@ -356,7 +388,7 @@ int main() {
                    && label->fontScale() == 2.0F && action->fontScale() == 2.0F
                    && lua["lua_text_font_scale"].get<float>() == 2.0F
                    && lua["lua_button_font_scale"].get<float>() == 2.0F
-                   && callback_error_propagated && lua_click_callbacks_work
+                   && callback_error_propagated && lua_click_callbacks_work && callback_keeps_node
                ? 0
                : 1;
 }
