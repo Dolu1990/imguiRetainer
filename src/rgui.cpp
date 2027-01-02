@@ -948,6 +948,18 @@ void UiTree::draw() {
         ~DrawingGuard() { drawing_ = false; }
         bool& drawing_;
     } guard(drawing_);
+    // Dear ImGui keeps the tables being drawn in one array and moves it when it grows. When
+    // a table ends, only the table above it in the same window is given its new place: one
+    // above a child window or a window keeps its place in the old, freed array. A tree holds
+    // at most max_tree_depth tables inside each other, so the array gets that room here,
+    // before a table of this tree begins, and never moves while the tree is drawn. Inside a
+    // table of the embedding, moving the array would do that harm itself: it is left as it
+    // is, and such an embedding reserves the array, for max_tree_depth tables and its own,
+    // before its own first table.
+    constexpr int table_room = static_cast<int>(max_tree_depth);
+    if (context->TablesTempDataStacked == 0 && context->TablesTempData.Capacity < table_room) {
+        context->TablesTempData.reserve(table_room);
+    }
     const std::string id = std::to_string(root_->id());
     ImGui::PushID(id.c_str()); root_->draw(); ImGui::PopID();
 }

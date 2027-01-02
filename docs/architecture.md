@@ -126,6 +126,14 @@ A tree is at most `max_tree_depth` (64) levels deep, a root alone being one.
 subtree would not fit below its new parent, because attaching, drawing and
 destroying a tree recurse once per level and the nodes may come from a script.
 
+Dear ImGui keeps the tables being drawn in one array and moves it when it
+grows; a table above a child window or a window is then left with its place in
+the freed array. `UiTree::draw()` therefore reserves that array for
+`max_tree_depth` tables before it draws, when no table is begun around the
+call. An embedding that draws a tree inside a table of its own reserves the
+array (`ImGuiContext::TablesTempData`), for `max_tree_depth` tables plus its
+own, before its first table.
+
 `SliderInt` provides bounded integer editing with a visible numeric value. Its
 range is immutable and limited to ImGui's signed half-range bounds. An optional
 constructor boolean enables logarithmic dragging, including zero endpoints; it

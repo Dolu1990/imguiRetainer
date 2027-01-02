@@ -9,6 +9,8 @@
 #include <iostream>
 #include <source_location>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -153,9 +155,118 @@ private:
     rgui::Table& table_;
     bool& rejected_;
 };
+
+// Drawn inside a tree, tells whether every table begun above it still has its place in the
+// array Dear ImGui keeps the tables being drawn in. That array moves when it grows, and a
+// table above a child window or a window is then left with its place in the old array.
+class TablePlacesNode final : public rgui::Node {
+public:
+    TablePlacesNode(int& tables, bool& kept) : tables_(tables), kept_(kept) {}
+    void draw() override {
+        ImGuiContext& g = *ImGui::GetCurrentContext();
+        tables_ = g.TablesTempDataStacked;
+        for (int i = 0; i < g.TablesTempDataStacked; ++i) {
+            ImGuiTableTempData* const place = &g.TablesTempData[i];
+            const ImGuiTable* const table = g.Tables.GetByIndex(place->TableIndex);
+            if (table->TempData != place || table->DrawSplitter != &place->DrawSplitter) kept_ = false;
+        }
+    }
+private:
+    int& tables_;
+    bool& kept_;
+};
+
+// Draws, in a new context, the containers `kinds` names inside each other (t a table, a a
+// scroll area, w a window), then a TablePlacesNode, and tells whether that node was reached
+// below `tables` tables that all kept their place, in an array with room for the deepest
+// tree. The root is a window that holds them, or with `table_root` the first of them.
+bool nested_tables_keep_their_place(std::string_view kinds, int tables, bool table_root = false) {
+    rgui::NodePtr root;
+    std::shared_ptr<rgui::Container> container;
+    std::shared_ptr<rgui::Table> table;
+    if (table_root) {
+        table = std::make_shared<rgui::Table>(1);
+        root = table;
+        kinds.remove_prefix(1);
+    } else {
+        container = std::make_shared<rgui::Window>("nested tables");
+        root = container;
+    }
+    const auto attach = [&](const rgui::NodePtr& node) {
+        if (table) table->setCell(0, 0, node); else container->append(node);
+    };
+    for (const char kind : kinds) {
+        if (kind == 't') {
+            auto next = std::make_shared<rgui::Table>(1);
+            attach(next);
+            table = next; container = nullptr;
+        } else {
+            std::shared_ptr<rgui::Container> next;
+            if (kind == 'w') next = std::make_shared<rgui::Window>("nested tables, inner");
+            else next = std::make_shared<rgui::ScrollArea>(rgui::Size{200.0F, 100.0F});
+            attach(next);
+            container = next; table = nullptr;
+        }
+    }
+    int reached = -1;
+    bool kept = true;
+    attach(std::make_shared<TablePlacesNode>(reached, kept));
+
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr; // These contexts leave no settings file behind.
+    ImGui::GetIO().DisplaySize = {640.0F, 480.0F};
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    ImGui::GetIO().Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    rgui::UiTree tree;
+    tree.setRoot(root);
+    // The first frame of a window skips no item, so the whole depth is drawn in it.
+    ImGui::NewFrame();
+    tree.draw();
+    ImGui::EndFrame();
+    // The 64th table of a tree holds no node that could look, so the room is asked here.
+    const int room = ImGui::GetCurrentContext()->TablesTempData.Capacity;
+    if (room < static_cast<int>(rgui::max_tree_depth)) {
+        std::cerr << "nested tables \"" << kinds << "\": room for " << room << " tables only" << std::endl;
+        kept = false;
+    }
+    // Said before the context goes: with a table that lost its place, freeing it can stop here.
+    if (reached != tables) std::cerr << "nested tables \"" << kinds << "\": drawn below " << reached << " tables, not " << tables << '\n';
+    else if (!kept) std::cerr << "nested tables \"" << kinds << "\": a table lost its place in Dear ImGui's array" << std::endl;
+    tree.setRoot(nullptr);
+    ImGui::DestroyContext();
+    return reached == tables && kept;
+}
+
+// Tables inside each other across a scroll area or a window, beyond the eight that Dear
+// ImGui's array first holds, and down to the deepest tree.
+bool nested_tables_checks() {
+    const std::string eight(8, 't');
+    bool ok = true;
+    // One boundary above the ninth table: the least that moved the array under a table.
+    ok = nested_tables_keep_their_place(eight + "at", 9) && ok;
+    ok = nested_tables_keep_their_place(eight + "wt", 9) && ok;
+    // Tables and scroll areas in turn, to the depth limit: a window, 31 of each, the node.
+    std::string turns;
+    for (int i = 0; i < 31; ++i) turns += "ta";
+    ok = nested_tables_keep_their_place(turns, 31) && ok;
+    // Many tables and one boundary: a window, 62 levels, the node.
+    ok = nested_tables_keep_their_place(eight + "a" + std::string(53, 't'), 61) && ok;
+    // No boundary. Without the room these tables lose their place too when the array moves,
+    // and get it back as each table below them ends; with it they never lose it.
+    ok = nested_tables_keep_their_place(std::string(62, 't'), 62) && ok;
+    // A table as the root: the most tables above a node, 63, and the same with a boundary.
+    ok = nested_tables_keep_their_place(std::string(63, 't'), 63, true) && ok;
+    ok = nested_tables_keep_their_place(eight + "a" + std::string(54, 't'), 62, true) && ok;
+    return ok;
+}
 } // namespace
 
-int main() {
+// With the argument "nested-tables" only those checks run.
+int main(int argc, char** argv) {
+    if (argc > 1 && std::string_view(argv[1]) == "nested-tables") return nested_tables_checks() ? 0 : 1;
+    expect(nested_tables_checks());
     static_assert(!std::is_copy_constructible_v<rgui::UiTree>);
     static_assert(!std::is_copy_assignable_v<rgui::UiTree>);
     static_assert(!std::is_base_of_v<rgui::Container, rgui::Table>);
